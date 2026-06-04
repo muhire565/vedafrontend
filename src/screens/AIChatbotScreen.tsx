@@ -10,104 +10,91 @@ import {
   Platform,
   SafeAreaView,
   Animated,
+  StatusBar,
 } from 'react-native';
-import { Send, Bot, Sparkles } from 'lucide-react-native';
+import { Send, Bot, Sparkles, Zap, Flame, Moon, Droplets } from 'lucide-react-native';
 import { COLORS, SPACING, FONTS } from '../constants/Theme';
 import { aiApi } from '../services/api';
 import { useAuth } from '../context/AuthContext';
 
+/* ─── Typing Indicator ─── */
 const TypingIndicator = () => {
-  const dot1 = useRef(new Animated.Value(0)).current;
-  const dot2 = useRef(new Animated.Value(0)).current;
-  const dot3 = useRef(new Animated.Value(0)).current;
+  const dots = [
+    useRef(new Animated.Value(0)).current,
+    useRef(new Animated.Value(0)).current,
+    useRef(new Animated.Value(0)).current,
+  ];
 
   useEffect(() => {
-    const animate = (dot: Animated.Value, delay: number) => {
-      return Animated.loop(
+    const anims = dots.map((dot, i) =>
+      Animated.loop(
         Animated.sequence([
-          Animated.timing(dot, {
-            toValue: 1,
-            duration: 400,
-            delay,
-            useNativeDriver: true,
-          }),
-          Animated.timing(dot, {
-            toValue: 0,
-            duration: 400,
-            useNativeDriver: true,
-          }),
+          Animated.timing(dot, { toValue: 1, duration: 350, delay: i * 150, useNativeDriver: true }),
+          Animated.timing(dot, { toValue: 0, duration: 350, useNativeDriver: true }),
         ])
-      );
-    };
-
-    const anim1 = animate(dot1, 0);
-    const anim2 = animate(dot2, 200);
-    const anim3 = animate(dot3, 400);
-
-    anim1.start();
-    anim2.start();
-    anim3.start();
-
-    return () => {
-      anim1.stop();
-      anim2.stop();
-      anim3.stop();
-    };
-  }, [dot1, dot2, dot3]);
-
-  const renderDot = (dot: Animated.Value, index: number) => (
-    <Animated.View
-      key={index}
-      style={[
-        styles.dot,
-        {
-          opacity: dot.interpolate({
-            inputRange: [0, 1],
-            outputRange: [0.3, 1],
-          }),
-          transform: [
-            {
-              translateY: dot.interpolate({
-                inputRange: [0, 1],
-                outputRange: [0, -4],
-              }),
-            },
-          ],
-        },
-      ]}
-    />
-  );
+      )
+    );
+    anims.forEach((a) => a.start());
+    return () => anims.forEach((a) => a.stop());
+  }, []);
 
   return (
     <View style={styles.typingContainer}>
-      {renderDot(dot1, 0)}
-      {renderDot(dot2, 1)}
-      {renderDot(dot3, 2)}
+      {dots.map((dot, i) => (
+        <Animated.View
+          key={i}
+          style={[
+            styles.typingDot,
+            {
+              opacity: dot.interpolate({ inputRange: [0, 1], outputRange: [0.25, 1] }),
+              transform: [
+                {
+                  translateY: dot.interpolate({ inputRange: [0, 1], outputRange: [0, -5] }),
+                },
+              ],
+            },
+          ]}
+        />
+      ))}
     </View>
   );
 };
+
+/* ─── AI Avatar ─── */
+const AIAvatar = () => (
+  <View style={styles.aiAvatar}>
+    <Bot size={18} color={COLORS.white} />
+  </View>
+);
+
+/* ─── Quick Action Chip ─── */
+const QuickChip = ({ icon: Icon, label, onPress }: any) => (
+  <TouchableOpacity style={styles.chip} onPress={onPress} activeOpacity={0.7}>
+    <Icon size={14} color={COLORS.primary} style={{ marginRight: 6 }} />
+    <Text style={styles.chipText}>{label}</Text>
+  </TouchableOpacity>
+);
 
 const AIChatbotScreen = ({ navigation }: any) => {
   const { user } = useAuth();
   const firstName = user?.fullName?.split(' ')[0] || 'there';
 
-  const getPersonalizedGreeting = () => {
+  const getGreeting = () => {
     const od = user?.onboardingData;
     if (!od || !user?.onboardingCompleted) {
-      return `Hello ${firstName}! I'm your MedifitAI health coach. How can I help you reach your fitness goals today?`;
+      return `Hello ${firstName}! I'm your MedifitAI coach. How can I help you reach your fitness goals today?`;
     }
     const age = od.age ? `${od.age} years old` : 'your age';
     const weight = od.weight ? `${od.weight} kg` : 'your current weight';
-    const height = od.height ? `${od.height} cm` : 'your height';
-    const goal = od.goal || 'your fitness goal';
-    return `Hello ${firstName}! I'm your MedifitAI health coach. I see you are ${age}, ${height}, weigh ${weight}, and your goal is ${goal}. How can I help you today?`;
+    const goal = od.goal ? od.goal.replace(/-/g, ' ') : 'your fitness goal';
+    return `Hello ${firstName}! I see you're ${age}, weigh ${weight}, and your goal is ${goal}. Ask me anything — I'll give you a personalized answer.`;
   };
 
   const [messages, setMessages] = useState<any[]>([
     {
       id: 1,
       sender: 'ai',
-      text: getPersonalizedGreeting(),
+      text: getGreeting(),
       timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
     },
   ]);
@@ -116,13 +103,7 @@ const AIChatbotScreen = ({ navigation }: any) => {
   const scrollViewRef = useRef<ScrollView>(null);
 
   useLayoutEffect(() => {
-    navigation.setOptions({
-      headerRight: () => (
-        <View style={{ marginRight: 16 }}>
-          <Sparkles size={22} color={COLORS.warning} />
-        </View>
-      ),
-    });
+    navigation.setOptions({ headerShown: false });
   }, [navigation]);
 
   const handleSend = async () => {
@@ -153,11 +134,10 @@ const AIChatbotScreen = ({ navigation }: any) => {
         setMessages((prev) => [...prev, aiMessage]);
       }
     } catch (error) {
-      console.error('Chat error:', error);
       const errorMessage = {
         id: Date.now() + 1,
         sender: 'ai',
-        text: "I'm sorry, I'm having trouble connecting right now. Please try again later.",
+        text: "I'm having trouble connecting. Please try again in a moment.",
         timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
       };
       setMessages((prev) => [...prev, errorMessage]);
@@ -167,90 +147,99 @@ const AIChatbotScreen = ({ navigation }: any) => {
   };
 
   const quickActions = [
-    'Workout plan for today?',
-    'Healthy breakfast ideas?',
-    'How to improve sleep?',
-    'Track my water intake',
+    { icon: Zap, label: 'Workout for me today' },
+    { icon: Flame, label: 'Meal idea for my goal' },
+    { icon: Moon, label: 'Sleep improvement tips' },
+    { icon: Droplets, label: 'Hydration plan' },
   ];
 
   return (
     <SafeAreaView style={styles.container}>
+      <StatusBar barStyle="dark-content" />
+
+      {/* Header */}
+      <View style={styles.header}>
+        <View style={styles.headerLeft}>
+          <View style={styles.headerAvatar}>
+            <Bot size={20} color={COLORS.white} />
+          </View>
+          <View>
+            <Text style={styles.headerTitle}>Medifit AI Coach</Text>
+            <View style={styles.onlineRow}>
+              <View style={styles.onlineDot} />
+              <Text style={styles.onlineText}>Online</Text>
+            </View>
+          </View>
+        </View>
+        <Sparkles size={22} color={COLORS.warning} />
+      </View>
+
+      {/* Chat */}
       <ScrollView
         ref={scrollViewRef}
         style={styles.chatContainer}
         contentContainerStyle={styles.chatContent}
         onContentSizeChange={() => scrollViewRef.current?.scrollToEnd({ animated: true })}
+        showsVerticalScrollIndicator={false}
       >
-        {messages.map((message) => (
+        {messages.map((msg) => (
           <View
-            key={message.id}
-            style={[
-              styles.messageWrapper,
-              message.sender === 'user' ? styles.userMessageWrapper : styles.aiMessageWrapper,
-            ]}
+            key={msg.id}
+            style={[styles.msgRow, msg.sender === 'user' ? styles.userRow : styles.aiRow]}
           >
-            {message.sender === 'ai' && (
-              <View style={styles.avatarContainer}>
-                <Bot size={16} color={COLORS.white} />
-              </View>
-            )}
-            <View
-              style={[
-                styles.messageBubble,
-                message.sender === 'user' ? styles.userBubble : styles.aiBubble,
-              ]}
-            >
-              <Text
-                style={[
-                  styles.messageText,
-                  message.sender === 'user' ? styles.userMessageText : styles.aiMessageText,
-                ]}
-              >
-                {message.text}
+            {msg.sender === 'ai' && <AIAvatar />}
+            <View style={[styles.bubble, msg.sender === 'user' ? styles.userBubble : styles.aiBubble]}>
+              <Text style={[styles.bubbleText, msg.sender === 'user' ? styles.userBubbleText : styles.aiBubbleText]}>
+                {msg.text}
               </Text>
-              <Text style={styles.timestamp}>{message.timestamp}</Text>
+              <Text style={styles.timeStamp}>{msg.timestamp}</Text>
             </View>
           </View>
         ))}
+
         {isLoading && (
-          <View style={styles.aiMessageWrapper}>
-            <View style={styles.avatarContainer}>
-              <Bot size={16} color={COLORS.white} />
-            </View>
-            <View style={[styles.messageBubble, styles.aiBubble, styles.typingBubble]}>
+          <View style={[styles.msgRow, styles.aiRow]}>
+            <AIAvatar />
+            <View style={[styles.bubble, styles.aiBubble, styles.typingBubble]}>
               <TypingIndicator />
             </View>
           </View>
         )}
       </ScrollView>
 
+      {/* Quick Actions */}
       {messages.length === 1 && (
-        <View style={styles.quickActionsContainer}>
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.quickActionsScroll}>
-            {quickActions.map((action, index) => (
-              <TouchableOpacity key={index} style={styles.quickActionCard} onPress={() => setInputText(action)}>
-                <Text style={styles.quickActionText}>{action}</Text>
-              </TouchableOpacity>
+        <View style={styles.chipsWrap}>
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chipsScroll}>
+            {quickActions.map((qa, i) => (
+              <QuickChip key={i} icon={qa.icon} label={qa.label} onPress={() => setInputText(qa.label)} />
             ))}
           </ScrollView>
         </View>
       )}
 
-      <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : 'height'} keyboardVerticalOffset={Platform.OS === 'ios' ? 90 : 0}>
-        <View style={styles.inputContainer}>
+      {/* Input */}
+      <KeyboardAvoidingView
+        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+        keyboardVerticalOffset={Platform.OS === 'ios' ? 20 : 0}
+      >
+        <View style={styles.inputBar}>
           <TextInput
-            style={styles.input}
-            placeholder="Ask your coach anything..."
+            style={styles.textInput}
+            placeholder="Ask your coach..."
+            placeholderTextColor={COLORS.textLight}
             value={inputText}
             onChangeText={setInputText}
             multiline
+            maxLength={500}
           />
           <TouchableOpacity
-            style={[styles.sendButton, !inputText.trim() && styles.disabledSendButton]}
+            style={[styles.sendBtn, (!inputText.trim() || isLoading) && styles.sendBtnDisabled]}
             onPress={handleSend}
             disabled={!inputText.trim() || isLoading}
+            activeOpacity={0.7}
           >
-            <Send size={20} color={COLORS.white} />
+            <Send size={18} color={COLORS.white} />
           </TouchableOpacity>
         </View>
       </KeyboardAvoidingView>
@@ -261,139 +250,234 @@ const AIChatbotScreen = ({ navigation }: any) => {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: COLORS.background,
+    backgroundColor: '#f8fafc',
   },
+  /* Header */
+  header: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: SPACING.lg,
+    paddingVertical: SPACING.md,
+    backgroundColor: COLORS.white,
+    borderBottomWidth: 1,
+    borderBottomColor: 'rgba(226,232,240,0.6)',
+    ...{
+      shadowColor: '#000',
+      shadowOffset: { width: 0, height: 2 },
+      shadowOpacity: 0.04,
+      shadowRadius: 4,
+      elevation: 2,
+    },
+  },
+  headerLeft: {
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+  headerAvatar: {
+    width: 40,
+    height: 40,
+    borderRadius: 14,
+    backgroundColor: COLORS.primary,
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginRight: SPACING.md,
+  },
+  headerTitle: {
+    ...FONTS.h3,
+    color: COLORS.text,
+    fontSize: 16,
+    fontWeight: '700',
+  },
+  onlineRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginTop: 2,
+  },
+  onlineDot: {
+    width: 7,
+    height: 7,
+    borderRadius: 4,
+    backgroundColor: COLORS.success,
+    marginRight: 5,
+  },
+  onlineText: {
+    ...FONTS.body2,
+    color: COLORS.success,
+    fontSize: 11,
+    fontWeight: '600',
+  },
+  /* Chat */
   chatContainer: {
     flex: 1,
   },
   chatContent: {
     padding: SPACING.lg,
+    paddingBottom: SPACING.md,
     gap: SPACING.md,
   },
-  messageWrapper: {
+  msgRow: {
     flexDirection: 'row',
-    marginBottom: SPACING.sm,
-    maxWidth: '85%',
+    alignItems: 'flex-end',
+    maxWidth: '88%',
   },
-  userMessageWrapper: {
+  userRow: {
     alignSelf: 'flex-end',
     flexDirection: 'row-reverse',
   },
-  aiMessageWrapper: {
+  aiRow: {
     alignSelf: 'flex-start',
   },
-  avatarContainer: {
+  aiAvatar: {
     width: 32,
     height: 32,
-    borderRadius: 16,
+    borderRadius: 12,
     backgroundColor: COLORS.primary,
     justifyContent: 'center',
     alignItems: 'center',
     marginRight: 8,
-    marginTop: 4,
+    marginBottom: 4,
   },
-  messageBubble: {
+  bubble: {
     paddingHorizontal: SPACING.md,
-    paddingVertical: SPACING.sm,
-    borderRadius: 18,
+    paddingVertical: SPACING.sm + 2,
+    borderRadius: 20,
+    maxWidth: '100%',
   },
   userBubble: {
     backgroundColor: COLORS.primary,
-    borderTopRightRadius: 4,
+    borderBottomRightRadius: 6,
+    borderTopRightRadius: 20,
+    borderTopLeftRadius: 20,
+    borderBottomLeftRadius: 20,
   },
   aiBubble: {
-    backgroundColor: COLORS.surface,
-    borderTopLeftRadius: 4,
+    backgroundColor: COLORS.white,
+    borderBottomLeftRadius: 6,
+    borderTopLeftRadius: 20,
+    borderTopRightRadius: 20,
+    borderBottomRightRadius: 20,
     borderWidth: 1,
-    borderColor: COLORS.border,
+    borderColor: 'rgba(226,232,240,0.8)',
+    ...{
+      shadowColor: '#000',
+      shadowOffset: { width: 0, height: 1 },
+      shadowOpacity: 0.03,
+      shadowRadius: 3,
+      elevation: 1,
+    },
   },
   typingBubble: {
-    paddingVertical: 12,
-    paddingHorizontal: 14,
-    minWidth: 60,
+    paddingVertical: 14,
+    paddingHorizontal: 16,
+    minWidth: 64,
     justifyContent: 'center',
     alignItems: 'center',
   },
-  messageText: {
-    ...FONTS.body2,
-    lineHeight: 20,
+  bubbleText: {
+    ...FONTS.body1,
+    lineHeight: 22,
+    fontSize: 14,
   },
-  userMessageText: {
+  userBubbleText: {
     color: COLORS.white,
   },
-  aiMessageText: {
+  aiBubbleText: {
     color: COLORS.text,
   },
-  timestamp: {
+  timeStamp: {
     fontSize: 9,
-    marginTop: 4,
-    color: 'rgba(0,0,0,0.4)',
+    marginTop: 6,
+    color: 'rgba(0,0,0,0.35)',
     alignSelf: 'flex-end',
   },
+  /* Typing */
   typingContainer: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     gap: 4,
-    height: 12,
+    height: 14,
   },
-  dot: {
+  typingDot: {
     width: 6,
     height: 6,
     borderRadius: 3,
     backgroundColor: COLORS.primary,
   },
-  quickActionsContainer: {
-    paddingVertical: SPACING.md,
-    backgroundColor: COLORS.background,
+  /* Chips */
+  chipsWrap: {
+    paddingVertical: SPACING.sm,
+    backgroundColor: '#f8fafc',
   },
-  quickActionsScroll: {
+  chipsScroll: {
     paddingHorizontal: SPACING.lg,
     gap: SPACING.sm,
   },
-  quickActionCard: {
-    paddingHorizontal: SPACING.md,
+  chip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: 14,
     paddingVertical: 8,
     borderRadius: 20,
-    backgroundColor: COLORS.surface,
+    backgroundColor: COLORS.white,
     borderWidth: 1,
-    borderColor: COLORS.border,
+    borderColor: 'rgba(226,232,240,0.8)',
+    ...{
+      shadowColor: '#000',
+      shadowOffset: { width: 0, height: 1 },
+      shadowOpacity: 0.03,
+      shadowRadius: 2,
+      elevation: 1,
+    },
   },
-  quickActionText: {
+  chipText: {
+    ...FONTS.body2,
     fontSize: 12,
     color: COLORS.primary,
     fontWeight: '600',
   },
-  inputContainer: {
+  /* Input */
+  inputBar: {
     flexDirection: 'row',
-    padding: SPACING.md,
-    backgroundColor: COLORS.background,
-    borderTopWidth: 1,
-    borderTopColor: COLORS.border,
     alignItems: 'center',
+    padding: SPACING.md,
+    paddingHorizontal: SPACING.lg,
+    backgroundColor: COLORS.white,
+    borderTopWidth: 1,
+    borderTopColor: 'rgba(226,232,240,0.6)',
     gap: SPACING.md,
   },
-  input: {
+  textInput: {
     flex: 1,
-    backgroundColor: COLORS.surface,
-    borderRadius: 24,
+    backgroundColor: '#f1f5f9',
+    borderRadius: 22,
     paddingHorizontal: SPACING.lg,
-    paddingVertical: Platform.OS === 'ios' ? 10 : 6,
-    ...FONTS.body2,
+    paddingVertical: Platform.OS === 'ios' ? 12 : 8,
+    ...FONTS.body1,
+    fontSize: 14,
+    color: COLORS.text,
     maxHeight: 100,
-    borderWidth: 1,
-    borderColor: COLORS.border,
   },
-  sendButton: {
+  sendBtn: {
     width: 44,
     height: 44,
     borderRadius: 22,
     backgroundColor: COLORS.primary,
     justifyContent: 'center',
     alignItems: 'center',
+    ...{
+      shadowColor: COLORS.primary,
+      shadowOffset: { width: 0, height: 4 },
+      shadowOpacity: 0.25,
+      shadowRadius: 6,
+      elevation: 3,
+    },
   },
-  disabledSendButton: {
-    backgroundColor: COLORS.border,
+  sendBtnDisabled: {
+    backgroundColor: '#cbd5e1',
+    shadowOpacity: 0,
+    elevation: 0,
   },
 });
 

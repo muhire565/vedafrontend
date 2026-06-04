@@ -265,6 +265,14 @@ export const adminApi = {
     api.put(`/admin/recipes/${id}`, data),
   deleteRecipe: (id: string): Promise<ApiResponse<{}>> =>
     api.delete(`/admin/recipes/${id}`),
+  getResources: (): Promise<ApiResponse<{ resources: any[] }>> =>
+    api.get('/admin/resources'),
+  createResource: (data: any): Promise<ApiResponse<{ resource: any }>> =>
+    api.post('/admin/resources', data),
+  updateResource: (id: string, data: any): Promise<ApiResponse<{ resource: any }>> =>
+    api.put(`/admin/resources/${id}`, data),
+  deleteResource: (id: string): Promise<ApiResponse<{}>> =>
+    api.delete(`/admin/resources/${id}`),
 };
 
 export const setToken = async (token: string) => {

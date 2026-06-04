@@ -35,6 +35,7 @@ import ProfileEditScreen from '../screens/ProfileEditScreen';
 import AdminDashboardScreen from '../screens/AdminDashboardScreen';
 import AdminUsersScreen from '../screens/AdminUsersScreen';
 import AdminRecipesScreen from '../screens/AdminRecipesScreen';
+import AdminResourcesScreen from '../screens/AdminResourcesScreen';
 
 const Stack = createStackNavigator();
 const Tab = createBottomTabNavigator();
@@ -61,6 +62,7 @@ const stackTitle = (name: string): string => {
     AdminDashboard: 'Admin Dashboard',
     AdminUsers: 'Manage Users',
     AdminRecipes: 'Manage Recipes',
+    AdminResources: 'Manage Resources',
   };
   return titles[name] || name;
 };
@@ -180,6 +182,7 @@ const AppNavigator = () => {
           <Stack.Screen name="AdminDashboard" component={AdminDashboardScreen} />
           <Stack.Screen name="AdminUsers" component={AdminUsersScreen} />
           <Stack.Screen name="AdminRecipes" component={AdminRecipesScreen} />
+          <Stack.Screen name="AdminResources" component={AdminResourcesScreen} />
         </Stack.Navigator>
       )}
     </NavigationContainer>
